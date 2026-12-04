@@ -1,0 +1,24 @@
+name: Study workflow
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: npm ci --prefix client && npm run build --prefix client
+      - run: npm ci --prefix server && node --test tests/baseline.test.cjs
+      - run: pip install -r ai-service/requirements-base.txt
+      - run: python tests/study_flow.py
+        env:
+          EMBEDDING_MODEL: lexical
+          MONGO_URI: mongodb://127.0.0.1:27017/notesense_ci
