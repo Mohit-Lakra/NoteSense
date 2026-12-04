@@ -1,0 +1,40 @@
+name: notesense
+services:
+  mongo:
+    image: mongo:7
+    volumes: [database:/data/db]
+    restart: unless-stopped
+  study:
+    build: ./ai-service
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      HANDWRITING_OCR: ${HANDWRITING_OCR:-1}
+      HF_HOME: /models
+    volumes: [models:/models]
+    restart: unless-stopped
+  api:
+    build: ./server
+    depends_on: [mongo, study]
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/notesense
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      AI_SERVICE_URL: http://study:7860
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,https://localhost}
+    ports: ['127.0.0.1:5000:5000']
+    restart: unless-stopped
+  edge:
+    image: caddy:2
+    profiles: [public]
+    ports: ['80:80','443:443']
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-localhost}
+    volumes: ['./deploy/Caddyfile:/etc/caddy/Caddyfile:ro', 'tls:/data']
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  database: {}
+  models: {}
+  tls: {}

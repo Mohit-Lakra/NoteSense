@@ -1,0 +1,27 @@
+name: Deploy backend
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: notesense-backend
+jobs:
+  deploy:
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to configured Docker host
+        env:
+          SSH_TARGET: ${{ secrets.DEPLOY_SSH_TARGET }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          API_BASE: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_TARGET" && test -n "$KNOWN_HOSTS" && test -n "$SSH_KEY"
+          [[ "$API_BASE" == https://*/api ]]
+          install -dm700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          git archive HEAD server ai-service deploy compose.yaml | ssh -o BatchMode=yes "$SSH_TARGET" 'set -e; mkdir -p ~/notesense; cd ~/notesense; test -s .env; tar xf -; docker compose --profile public up -d --build'
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 4 "$API_BASE/health"
