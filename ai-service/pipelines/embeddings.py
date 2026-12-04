@@ -1,3 +1,4 @@
+from .flashcards import practice_items
 import os
 import re
 from collections import Counter
@@ -43,4 +44,4 @@ def index_pages(pages):
     topic = " ".join(w.title() for w, _ in terms.most_common(3)) or "General"
     for span, vector in zip(spans, vectors):
         span["vector"] = vector.tolist()
-    return {"passages": spans, "topic": topic, "model": MODEL}
+    return {"practice": practice_items(pages), "passages": spans, "topic": topic, "model": MODEL}

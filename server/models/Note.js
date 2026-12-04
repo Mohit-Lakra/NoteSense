@@ -10,6 +10,7 @@ const NoteSchema = new mongoose.Schema({
   uploadKey: String,
   pages: [String],
   passages: {type: [mongoose.Schema.Types.Mixed], select: false},
+  practice: [mongoose.Schema.Types.Mixed],
   embeddingModel: String,
   revision: {type: Number, default: 1},
   status: {type: String, enum: ['queued','processing','ready','failed'], index: true},

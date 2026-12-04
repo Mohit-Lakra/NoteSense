@@ -18,7 +18,7 @@ async function processNext() {
     // Keep transcripts available for correction even when indexing fails.
     await Note.updateOne(claim, {$set: {pages}});
     const index = await call('index', {pages});
-    await Note.updateOne(claim, {$set: {passages: index.passages, embeddingModel: index.model,
+    await Note.updateOne(claim, {$set: {practice:index.practice, passages: index.passages, embeddingModel: index.model,
       topicLabel: index.topic, status: 'ready', error: ''}, $unset: {lease: 1, leaseUntil: 1}});
   } catch (err) {
     await Note.updateOne(claim, {$set: {status: 'failed', error: err.message}, $unset: {lease: 1, leaseUntil: 1}});

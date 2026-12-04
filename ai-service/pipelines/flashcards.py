@@ -1,31 +1,21 @@
-import json
-from .llm import call_llm
+import re
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
-def generate_flashcards(chunks: list[str], count: int = 8) -> list[dict]:
-    combined_text = "\n\n".join(chunks)
-    
-    prompt = f"""Generate {count} question-answer flashcards from the following notes.
-Return ONLY a JSON array of objects with keys 'question' and 'answer'. No explanations, no markdown, just the JSON array.
 
-Notes:
-{combined_text[:10000]}""" # Limit context size roughly
-    
-    response_text = call_llm([{"role": "user", "content": prompt}])
-    
-    try:
-        # Try to parse as JSON directly, or strip markdown if LLM disobeyed
-        if response_text.startswith("```json"):
-            response_text = response_text[7:-3]
-        elif response_text.startswith("```"):
-            response_text = response_text[3:-3]
-            
-        data = json.loads(response_text)
-        # If it returned a dict with 'flashcards' key instead of array
-        if isinstance(data, dict) and "flashcards" in data:
-            return data["flashcards"]
-        elif isinstance(data, list):
-            return data
-        return []
-    except Exception as e:
-        print("Failed to parse flashcards JSON:", e)
-        return []
+def practice_items(pages):
+    items = []
+    for page, text in enumerate(pages, 1):
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+            words = re.findall(r"\b[\w-]+\b", sentence)
+            if not 4 <= len(words) <= 80:
+                continue
+            terms = [w for w in words if w.lower() not in ENGLISH_STOP_WORDS]
+            if not terms:
+                continue
+            answer = next((w for w in terms if any(c.isdigit() for c in w)), max(terms, key=len))
+            question = re.sub(r"\b" + re.escape(answer) + r"\b", "____", sentence, flags=re.I)
+            items.append(dict(page=page, question=question, answer=answer, explanation=sentence))
+            if len(items) >= 12:
+                return items
+            break
+    return items
