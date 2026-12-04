@@ -40,4 +40,16 @@ router.post('/:id/retry', owned, async (req,res) => {
     {$set:{status:'queued',error:''}});
   res.json({noteId:req.note.id});
 });
+router.patch('/:id/pages/:page', owned, async (req,res) => {
+  const page = Number(req.params.page);
+  const {text,revision} = req.body;
+  const pages = [...req.note.pages];
+  if (!Number.isInteger(page) || page < 1 || page > pages.length || typeof text !== 'string' || !text.trim()) return res.sendStatus(400);
+  pages[page-1] = text;
+  if (pages.join('').length > 250000) return res.sendStatus(413);
+  const result = await Note.updateOne({_id:req.note.id,userId:req.user.userId, revision, status:{$in:['ready','failed']}},
+    {$set:{pages,status:'queued',error:''},$inc:{revision:1},$unset:{passages:1}});
+  if (!result.modifiedCount) return res.status(409).json({error:'This note changed. Reload the page and retry.'});
+  res.status(202).json({status:'queued'});
+});
 module.exports = router;
