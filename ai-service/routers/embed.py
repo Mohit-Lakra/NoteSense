@@ -17,3 +17,26 @@ def parse(req: DocumentInput):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
+
+from pipelines.embeddings import MODEL, encode, index_pages
+
+
+class IndexInput(BaseModel):
+    pages: list[str] = Field(min_length=1, max_length=50)
+
+
+class Query(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@router.post('/index')
+def index(req: IndexInput):
+    try:
+        return index_pages(req.pages)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post('/query')
+def query(req: Query):
+    return {'vector': encode([req.text])[0].tolist(), 'model': MODEL}

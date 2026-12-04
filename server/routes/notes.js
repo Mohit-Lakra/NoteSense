@@ -29,6 +29,11 @@ router.post('/', upload.single('file'), async (req, res) => {
   }
   res.status(202).json({noteId:note.id, status:note.status});
 });
+router.get('/search', async (req,res) => {
+  const {q,subject,topic} = req.query;
+  if (typeof q !== 'string' || !q.trim() || q.length > 1000 || (subject && typeof subject !== 'string') || (topic && typeof topic !== 'string')) return res.sendStatus(400);
+  res.json(await require('../services/retrieve').retrieve(req.user.userId,q,topic,subject));
+});
 router.get('/:id', owned, (req, res) => res.json(req.note));
 router.get('/:id/original', owned, async (req, res) => {
   const note = await Note.findOne({_id:req.note.id,userId:req.user.userId}).select('+original');
