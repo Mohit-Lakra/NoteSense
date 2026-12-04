@@ -11,6 +11,7 @@ const NoteSchema = new mongoose.Schema({
   pages: [String],
   passages: {type: [mongoose.Schema.Types.Mixed], select: false},
   practice: [mongoose.Schema.Types.Mixed],
+  centroid: {type: [Number], select: false},
   embeddingModel: String,
   revision: {type: Number, default: 1},
   status: {type: String, enum: ['queued','processing','ready','failed'], index: true},
