@@ -1,5 +1,4 @@
 """Mobile-width browser checks for the production build mounted at /NoteSense/."""
-import contextlib
 import functools
 import http.server
 import os
