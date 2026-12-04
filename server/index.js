@@ -28,6 +28,7 @@ async function main() {
       status === 413 ? 'Maximum file size is 5 MiB.' : err.message});
   });
   await mongoose.connect(process.env.MONGO_URI, {serverSelectionTimeoutMS: 8000});
+  await require("./services/worker")();
   app.listen(process.env.PORT || 5000);
 }
 main().catch(err => {

@@ -1,127 +1,43 @@
-const express = require('express');
+const router = require('express').Router();
 const multer = require('multer');
 const Note = require('../models/Note');
-const Chunk = require('../models/Chunk');
-const Topic = require('../models/Topic');
-const auth = require('../middleware/auth');
-const aiClient = require('../services/aiClient');
-
-const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() }); // In-memory for MVP, ideal is object storage
-
-router.get('/', auth, async (req, res) => {
-  try {
-    const notes = await Note.find({ userId: req.user.userId }).populate('topicId', 'label').sort({ createdAt: -1 });
-    res.json(notes.map(n => ({
-      _id: n._id,
-      title: n.title,
-      topicLabel: n.topicId ? n.topicId.label : null,
-      status: n.status,
-      createdAt: n.createdAt
-    })));
-  } catch (err) {
-    res.status(500).json({ error: 'Server error' });
+const owned = require('../middleware/ownedNote');
+const types = new Map([
+  ['application/pdf', 'pdf'], ['text/plain', 'typed'], ['image/jpeg', 'image'], ['image/png', 'image'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx']
+]);
+const upload = multer({limits: {fileSize: 5*1024*1024, files: 1, fields: 4, fieldSize: 250000}});
+router.use(require('../middleware/auth'));
+router.get('/', async (req, res) => res.json(await Note.find({userId: req.user.userId})
+  .select('title topicLabel subject status createdAt error').sort({createdAt:-1})));
+router.post('/', upload.single('file'), async (req, res) => {
+  const {title, subject, text} = req.body;
+  if (!title?.trim() || title.length > 200 || (subject && (typeof subject !== 'string' || subject.length > 100)))
+    return res.status(400).json({error:'Enter a title and a subject of at most 100 characters.'});
+  if (req.file ? !types.has(req.file.mimetype) : typeof text !== 'string' || !text.trim() || text.length > 250000)
+    return res.status(400).json({error:'Use text, PDF, DOCX, PNG or JPEG (up to 5 MiB).'});
+  const uploadKey = req.get('Idempotency-Key');
+  if (uploadKey && uploadKey.length > 100) return res.sendStatus(400);
+  const userId = req.user.userId;
+  const data = {userId, uploadKey, title, subject, sourceType: types.get(req.file?.mimetype) || 'typed',
+    mime:req.file?.mimetype, original:req.file?.buffer, rawText:text, status:'queued'};
+  let note;
+  try { note = await Note.create(data); }
+  catch (err) {
+    if (err.code !== 11000 || !uploadKey) throw err;
+    note = await Note.findOne({userId, uploadKey});
   }
+  res.status(202).json({noteId:note.id, status:note.status});
 });
-
-router.get('/:id', auth, async (req, res) => {
-  try {
-    const note = await Note.findOne({ _id: req.params.id, userId: req.user.userId }).populate('topicId');
-    if (!note) return res.status(404).json({ error: 'Note not found' });
-    res.json(note);
-  } catch (err) {
-    res.status(500).json({ error: 'Server error' });
-  }
+router.get('/:id', owned, (req, res) => res.json(req.note));
+router.get('/:id/original', owned, async (req, res) => {
+  const note = await Note.findOne({_id:req.note.id,userId:req.user.userId}).select('+original');
+  if (!note?.original) return res.sendStatus(404);
+  res.set({'Content-Type':note.mime,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'}).send(note.original);
 });
-
-router.post('/', auth, upload.single('file'), async (req, res) => {
-  try {
-    const { title, sourceType, text } = req.body;
-    
-    const note = new Note({
-      userId: req.user.userId,
-      title: title || 'Untitled Note',
-      sourceType: sourceType || (req.file ? 'image' : 'typed'),
-      rawText: text || '',
-      status: 'processing'
-    });
-    
-    await note.save();
-    res.json({ noteId: note._id, status: 'processing' }); // Return immediately as per spec
-
-    // Process in background
-    let rawText = note.rawText;
-    let confidence = null;
-
-    if (req.file) {
-      try {
-        const base64File = req.file.buffer.toString('base64');
-        const parseRes = await aiClient.parse(base64File, req.file.mimetype);
-        rawText = parseRes.raw_text;
-        confidence = parseRes.confidence;
-
-        if (confidence < 60) {
-          note.status = 'failed';
-          note.ocrConfidence = confidence;
-          await note.save();
-          return; // Stop processing
-        }
-      } catch (e) {
-        note.status = 'failed';
-        await note.save();
-        return;
-      }
-    }
-
-    try {
-      // Embedding & Clustering
-      const embedRes = await aiClient.embed(note._id.toString(), req.user.userId.toString(), rawText);
-      
-      // Upsert Topic
-      let topic = await Topic.findOne({ _id: embedRes.topic_id });
-      if (!topic) {
-        topic = new Topic({
-          _id: embedRes.topic_id,
-          userId: req.user.userId,
-          label: embedRes.topic_label,
-          noteIds: [],
-          chunkCount: 0
-        });
-      }
-      if (!topic.noteIds.includes(note._id)) {
-        topic.noteIds.push(note._id);
-      }
-      topic.label = embedRes.topic_label; // update label from LLM
-      topic.chunkCount += embedRes.chunks.length;
-      await topic.save();
-
-      // Save chunks
-      const chunkDocs = embedRes.chunks.map(c => ({
-        _id: c.chunk_id, // assuming fastapi returns objectids or valid strings
-        noteId: note._id,
-        userId: req.user.userId,
-        topicId: topic._id,
-        text: c.text,
-        vectorId: c.vector_id
-      }));
-      await Chunk.insertMany(chunkDocs);
-
-      // Update Note
-      note.rawText = rawText;
-      note.ocrConfidence = confidence;
-      note.topicId = topic._id;
-      note.status = 'ready';
-      await note.save();
-
-    } catch (e) {
-      console.error(e);
-      note.status = 'failed';
-      await note.save();
-    }
-
-  } catch (err) {
-    if (!res.headersSent) res.status(500).json({ error: 'Server error' });
-  }
+router.post('/:id/retry', owned, async (req,res) => {
+  await Note.updateOne({_id:req.note.id,userId:req.user.userId,status:'failed'},
+    {$set:{status:'queued',error:''}});
+  res.json({noteId:req.note.id});
 });
-
 module.exports = router;
