@@ -13,11 +13,16 @@
   "dependencies": {
     "@capacitor/android": "7.6.11",
     "@capacitor/core": "7.6.11",
+    "@tesseract.js-data/eng": "1.0.0",
+    "idb": "8.0.4",
     "lucide-react": "^1.22.0",
+    "mammoth": "1.10.0",
+    "pdfjs-dist": "5.7.284",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-hot-toast": "^2.6.0",
-    "react-router-dom": "^7.18.0"
+    "react-router-dom": "^7.18.0",
+    "tesseract.js": "6.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.11",

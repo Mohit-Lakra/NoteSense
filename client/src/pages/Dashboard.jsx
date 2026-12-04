@@ -29,7 +29,7 @@ export default function Dashboard() {
   const visible=(notes||[]).filter(n=>(!subject||n.subject===subject)&&(!topic||n.topicLabel===topic));
   return <main className="main-content"><h2>Your notes</h2>
     <form className="toolbar" onSubmit={search}>
-      <input className="input-field" aria-label="Search passages" value={q} placeholder="Find a passage by meaning" onChange={e=>{setQ(e.target.value);setHits(null);}} required/>
+      <input className="input-field" aria-label="Search passages" value={q} placeholder={localStorage.getItem('notesense_token')==='device'?'Search words in your notes':'Find a passage by meaning'} onChange={e=>{setQ(e.target.value);setHits(null);}} required/>
       {[[subject,setSubject,'subject','Subjects'],[topic,setTopic,'topicLabel','Topics']].map(([value,set,key,label])=>
         <select aria-label={label} key={key} value={value} onChange={e=>{set(e.target.value);setHits(null);}}>
           <option value="">All {label.toLowerCase()}</option>{[...new Set((notes||[]).map(n=>n[key]).filter(Boolean))].map(v=><option key={v}>{v}</option>)}

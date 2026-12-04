@@ -6,6 +6,7 @@ export function saveEndpoint(value) {
   localStorage.setItem('notesense_api', url.href.replace(/\/$/, ''));
 }
 export async function original(id) {
+  if(getAuthToken()==='device')return (await import('../device/workspace')).deviceOriginal(id);
   const res = await fetch(configuredAPI()+'/notes/'+id+'/original', {headers:{Authorization:'Bearer '+getAuthToken()}});
   if(!res.ok) throw new Error('Original file unavailable.');
   return res.blob();
@@ -25,6 +26,7 @@ export const getAuthToken = () => {
 
 export const api = async (endpoint, options = {}) => {
   const token = getAuthToken();
+  if(token==='device' && !endpoint.startsWith('/auth/'))return (await import('../device/workspace')).deviceApi(endpoint,options);
   const headers = {
     ...options.headers,
   };

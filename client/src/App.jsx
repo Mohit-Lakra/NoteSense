@@ -12,6 +12,7 @@ import { auth, getAuthToken, needsEndpoint, configuredAPI, saveEndpoint } from '
 import './index.css';
 
 const AuthScreen = ({ onLogin }) => {
+  const [serverMode,setServerMode]=useState(false);
   const [isLogin, setIsLogin] = useState(true);
   const [endpoint,setEndpoint]=useState(configuredAPI());
   const [name, setName] = useState('');
@@ -50,21 +51,28 @@ const AuthScreen = ({ onLogin }) => {
           {isLogin ? 'Welcome back' : 'Create an account'}
         </p>
 
-        <form onSubmit={handleSubmit}>
+        <button className="btn" style={{width:'100%'}} disabled={loading} onClick={async()=>{
+          setLoading(true);
+          try {await (await import('./device/workspace')).enterDevice();onLogin('device');}
+          catch(e){toast.error(e.message);}finally{setLoading(false);}
+        }}>Open on-device workspace</button>
+        <p style={{margin:'1rem 0'}}>Notes and revision history stay in this browser or app. A sample field guide is included.</p>
+        <button className="btn-secondary" onClick={()=>setServerMode(!serverMode)}>Connect to a study server</button>
+        {serverMode&&<><form onSubmit={handleSubmit}>
           {needsEndpoint&&<label>Study server URL<input className="input-field" type="url" required value={endpoint} placeholder="https://your-server.example/api" onChange={e=>setEndpoint(e.target.value)}/></label>}
           {!isLogin && (
             <div className="input-group">
-              <label className="input-label">Name</label>
-              <input type="text" className="input-field" value={name} onChange={e => setName(e.target.value)} required />
+              <label htmlFor="auth-text" className="input-label">Name</label>
+              <input id="auth-text" type="text" className="input-field" value={name} onChange={e => setName(e.target.value)} required />
             </div>
           )}
           <div className="input-group">
-            <label className="input-label">Email</label>
-            <input type="email" className="input-field" value={email} onChange={e => setEmail(e.target.value)} required />
+            <label htmlFor="auth-email" className="input-label">Email</label>
+            <input id="auth-email" type="email" className="input-field" value={email} onChange={e => setEmail(e.target.value)} required />
           </div>
           <div className="input-group">
-            <label className="input-label">Password</label>
-            <input type="password" className="input-field" value={password} onChange={e => setPassword(e.target.value)} required />
+            <label htmlFor="auth-password" className="input-label">Password</label>
+            <input id="auth-password" type="password" className="input-field" value={password} onChange={e => setPassword(e.target.value)} required />
           </div>
           <button type="submit" className="btn" style={{ width: '100%' }} disabled={loading}>
             {loading ? 'Processing...' : (isLogin ? 'Login' : 'Sign Up')}
@@ -75,7 +83,7 @@ const AuthScreen = ({ onLogin }) => {
           <button className="btn-secondary" style={{ border: 'none', padding: 0 }} onClick={() => setIsLogin(!isLogin)}>
             {isLogin ? "Don't have an account? Sign up" : "Already have an account? Login"}
           </button>
-        </div>
+        </div></>}
       </div>
     </div>
   );
