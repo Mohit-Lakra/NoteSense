@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NoteSense</string>
+    <string name="title_activity_main">NoteSense</string>
+    <string name="package_name">com.mohitlakra.notesense</string>
+    <string name="custom_url_scheme">com.mohitlakra.notesense</string>
+</resources>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster, toast } from 'react-hot-toast';
+import ShareRoute from './components/ShareRoute';
 import Navbar from './components/Navbar';
 import Dashboard from './pages/Dashboard';
 import Upload from './pages/Upload';
@@ -118,6 +119,7 @@ const App = () => {
       ) : (
         <HashRouter>
           <div className="app-container">
+            <ShareRoute/>
             <Navbar onLogout={handleLogout} />
             <Routes>
               <Route path="/" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Dashboard /></ProtectedRoute>} />

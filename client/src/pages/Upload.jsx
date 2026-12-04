@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState,useEffect } from 'react';
+import {share,android} from '../nativeShare';
+import { useNavigate,useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { notes } from '../api/client';
 
@@ -12,6 +13,20 @@ const Upload = () => {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const [query]=useSearchParams();
+  const sharedId=query.get('share');
+  useEffect(()=>{
+    if(!sharedId||!android)return;
+    let live=true;
+    share.peek({withData:true}).then(item=>{
+      if(!live||item.id!==sharedId)return;
+      const bytes=Uint8Array.from(atob(item.data),ch=>ch.charCodeAt(0));
+      const name='Shared note.'+({'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[item.type]);
+      setFile(new File([bytes],name,{type:item.type}));setInputType('file');setTitle(name);
+    }).catch(e=>toast.error(e.message));
+    return ()=>{live=false;};
+  },[sharedId]);
+  const discard=async()=>{await share.clear({id:sharedId});setFile(null);navigate('/upload',{replace:true});};
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -20,8 +35,9 @@ const Upload = () => {
         await notes.uploadText(title, text, subject);
       } else {
         if (!file) throw new Error("Please select a file.");
-        await notes.uploadFile(title, file, subject);
+        await notes.uploadFile(title, file, subject, sharedId);
       }
+      if(sharedId&&android) await share.clear({id:sharedId});
       toast.success("Note uploaded successfully!");
       navigate('/');
     } catch (err) {
@@ -53,6 +69,7 @@ const Upload = () => {
           </button>
         </div>
 
+        {sharedId&&file&&<p>{file.name} <button type="button" onClick={discard}>Discard import</button></p>}
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label>Subject<input className="input-field" maxLength="100" value={subject} onChange={e=>setSubject(e.target.value)} placeholder="e.g. Computer Networks"/></label>
@@ -87,7 +104,7 @@ const Upload = () => {
                 className="input-field"
                 accept=".pdf,.docx,.jpg,.jpeg,.png,.txt"
                 onChange={e => setFile(e.target.files[0])}
-                required={inputType === 'file'}
+                required={!file && inputType === 'file'}
                 style={{ padding: '1rem 0' }}
               />
             </div>
