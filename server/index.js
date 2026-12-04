@@ -2,65 +2,35 @@ require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
-
-const authRoutes = require('./routes/auth');
-const notesRoutes = require('./routes/notes');
-const doubtsRoutes = require('./routes/doubts');
-const flashcardsRoutes = require('./routes/flashcards');
-
 const rateLimit = require('express-rate-limit');
 
-const app = express();
-const PORT = process.env.PORT || 5000;
-
-// Rate limiter: max 100 requests per 15 minutes
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: { error: 'Too many requests from this IP, please try again later.' }
-});
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use('/api/', limiter);
-
-// Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/notes', notesRoutes);
-app.use('/api/doubts', doubtsRoutes);
-app.use('/api/flashcards', flashcardsRoutes);
-
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'NoteSense API is running!' });
-});
-
-// Database Connection
-const { MongoMemoryServer } = require('mongodb-memory-server');
-
-async function connectDB() {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('✅ Connected to MongoDB');
-    startServer();
-  } catch (err) {
-    console.log('⚠️ Failed to connect to local MongoDB. Starting Demo In-Memory Database instead...');
-    try {
-      const mongoServer = await MongoMemoryServer.create();
-      const mongoUri = mongoServer.getUri();
-      await mongoose.connect(mongoUri);
-      console.log('✅ Connected to Demo In-Memory MongoDB');
-      startServer();
-    } catch (memErr) {
-      console.error('❌ Failed to start Demo Database', memErr);
-    }
+async function main() {
+  for (const key of ['JWT_SECRET', 'INTERNAL_API_KEY', 'AI_SERVICE_URL', 'MONGO_URI']) {
+    if (!process.env[key]) throw new Error('Missing configuration: ' + key);
   }
-}
-
-function startServer() {
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
+  const app = express();
+  const origins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173').split(',').map(s => s.trim());
+  app.use(cors({ origin: (origin, done) => done(null, !origin || origins.includes(origin)) }));
+  app.use(express.json({limit: '1mb'}));
+  app.use('/api/auth', rateLimit({windowMs: 900000, limit: 100}));
+  app.get('/api/health', (_req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({ready});
   });
+  for (const route of ['auth', 'notes', 'doubts', 'flashcards']) {
+    app.use('/api/' + route, require('./routes/' + route));
+  }
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.code === 'LIMIT_FILE_SIZE' ? 413 :
+      err.name === 'CastError' || err.name === 'ValidationError' ? 400 : err.status || 500;
+    res.status(status).json({error: status >= 500 ? 'Service unavailable. Please retry.' :
+      status === 413 ? 'Maximum file size is 5 MiB.' : err.message});
+  });
+  await mongoose.connect(process.env.MONGO_URI, {serverSelectionTimeoutMS: 8000});
+  app.listen(process.env.PORT || 5000);
 }
-
-connectDB();
+main().catch(err => {
+  console.error('Startup failed:', err.name, err.message.startsWith('Missing configuration') ? err.message : 'Check database connectivity.');
+  process.exitCode = 1;
+});
