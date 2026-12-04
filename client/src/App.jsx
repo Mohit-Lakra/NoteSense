@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster, toast } from 'react-hot-toast';
 import Navbar from './components/Navbar';
 import Dashboard from './pages/Dashboard';
 import Upload from './pages/Upload';
 import DoubtChat from './pages/DoubtChat';
-import FlashcardReview from './pages/FlashcardReview';
-import { auth, getAuthToken } from './api/client';
+import Practice from './pages/Practice';
+import NoteViewer from './pages/NoteViewer';
+import { auth, getAuthToken, needsEndpoint, configuredAPI, saveEndpoint } from './api/client';
 import './index.css';
 
 const AuthScreen = ({ onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
+  const [endpoint,setEndpoint]=useState(configuredAPI());
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,6 +22,7 @@ const AuthScreen = ({ onLogin }) => {
     e.preventDefault();
     setLoading(true);
     try {
+      if(needsEndpoint) saveEndpoint(endpoint);
       let res;
       if (isLogin) {
         res = await auth.login(email, password);
@@ -47,6 +50,7 @@ const AuthScreen = ({ onLogin }) => {
         </p>
 
         <form onSubmit={handleSubmit}>
+          {needsEndpoint&&<label>Study server URL<input className="input-field" type="url" required value={endpoint} placeholder="https://your-server.example/api" onChange={e=>setEndpoint(e.target.value)}/></label>}
           {!isLogin && (
             <div className="input-group">
               <label className="input-label">Name</label>
@@ -84,6 +88,7 @@ const ProtectedRoute = ({ children, isAuthenticated }) => {
 const App = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(!!getAuthToken());
 
+  useEffect(()=>{const expire=()=>setIsAuthenticated(false);window.addEventListener('session-expired',expire);return ()=>window.removeEventListener('session-expired',expire);},[]);
   const handleLogin = (token) => {
     localStorage.setItem('notesense_token', token);
     setIsAuthenticated(true);
@@ -111,17 +116,18 @@ const App = () => {
       {!isAuthenticated ? (
         <AuthScreen onLogin={handleLogin} />
       ) : (
-        <BrowserRouter>
+        <HashRouter>
           <div className="app-container">
             <Navbar onLogout={handleLogout} />
             <Routes>
               <Route path="/" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Dashboard /></ProtectedRoute>} />
+              <Route path="/notes/:id" element={<NoteViewer/>}/>
               <Route path="/upload" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Upload /></ProtectedRoute>} />
               <Route path="/ask" element={<ProtectedRoute isAuthenticated={isAuthenticated}><DoubtChat /></ProtectedRoute>} />
-              <Route path="/flashcards" element={<ProtectedRoute isAuthenticated={isAuthenticated}><FlashcardReview /></ProtectedRoute>} />
+              <Route path="/flashcards" element={<ProtectedRoute isAuthenticated={isAuthenticated}><Practice /></ProtectedRoute>} />
             </Routes>
           </div>
-        </BrowserRouter>
+        </HashRouter>
       )}
     </>
   );

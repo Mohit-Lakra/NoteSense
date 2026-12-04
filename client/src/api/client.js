@@ -1,4 +1,15 @@
-const API_BASE = 'http://localhost:5000/api';
+export const configuredAPI = () => import.meta.env.VITE_API_BASE_URL || localStorage.getItem('notesense_api') || (import.meta.env.DEV ? 'http://localhost:5000/api' : '');
+export const needsEndpoint = !import.meta.env.VITE_API_BASE_URL && !import.meta.env.DEV;
+export function saveEndpoint(value) {
+  const url = new URL(value);
+  if(url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Enter an HTTPS API URL ending in /api.');
+  localStorage.setItem('notesense_api', url.href.replace(/\/$/, ''));
+}
+export async function original(id) {
+  const res = await fetch(configuredAPI()+'/notes/'+id+'/original', {headers:{Authorization:'Bearer '+getAuthToken()}});
+  if(!res.ok) throw new Error('Original file unavailable.');
+  return res.blob();
+}
 
 export const setAuthToken = (token) => {
   if (token) {
@@ -12,7 +23,7 @@ export const getAuthToken = () => {
   return localStorage.getItem('notesense_token');
 };
 
-const fetchWithAuth = async (endpoint, options = {}) => {
+export const api = async (endpoint, options = {}) => {
   const token = getAuthToken();
   const headers = {
     ...options.headers,
@@ -27,12 +38,13 @@ const fetchWithAuth = async (endpoint, options = {}) => {
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  const response = await fetch(`${configuredAPI()}${endpoint}`, {
     ...options,
     headers,
   });
 
   if (!response.ok) {
+    if(response.status===401 && !endpoint.startsWith('/auth/')) {setAuthToken(null);window.dispatchEvent(new Event('session-expired'));}
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
   }
@@ -41,46 +53,41 @@ const fetchWithAuth = async (endpoint, options = {}) => {
 };
 
 export const auth = {
-  login: (email, password) => fetchWithAuth('/auth/login', {
+  login: (email, password) => api('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password })
   }),
-  signup: (name, email, password) => fetchWithAuth('/auth/signup', {
+  signup: (name, email, password) => api('/auth/signup', {
     method: 'POST',
     body: JSON.stringify({ name, email, password })
   })
 };
 
 export const notes = {
-  getAll: () => fetchWithAuth('/notes'),
-  getById: (id) => fetchWithAuth(`/notes/${id}`),
-  uploadText: (title, text) => fetchWithAuth('/notes', {
+  getAll: () => api('/notes'),
+  getById: (id) => api(`/notes/${id}`),
+  uploadText: (title, text, subject) => api('/notes', {
     method: 'POST',
-    body: JSON.stringify({ title, text, sourceType: 'typed' })
+    body: JSON.stringify({ title, text, subject, sourceType: 'typed' })
   }),
-  uploadFile: (title, file) => {
+  uploadFile: (title, file, subject, uploadKey) => {
     const formData = new FormData();
     formData.append('title', title);
+    formData.append('subject', subject || '');
     formData.append('file', file);
-    return fetchWithAuth('/notes', {
+    return api('/notes', {
       method: 'POST',
+      headers: uploadKey ? {"Idempotency-Key":uploadKey} : {},
       body: formData
     });
   }
 };
 
 export const doubts = {
-  ask: (question, topic) => fetchWithAuth('/doubts', {
+  ask: (question, topic) => api('/doubts', {
     method: 'POST',
     body: JSON.stringify({ question, topic })
   }),
-  getHistory: () => fetchWithAuth('/doubts')
+  getHistory: () => api('/doubts')
 };
 
-export const flashcards = {
-  getDue: () => fetchWithAuth('/flashcards/due'),
-  review: (id, quality) => fetchWithAuth(`/flashcards/${id}/review`, {
-    method: 'POST',
-    body: JSON.stringify({ quality })
-  })
-};

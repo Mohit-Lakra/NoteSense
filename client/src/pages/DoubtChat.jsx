@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { doubts, notes } from '../api/client';
+import Citation from '../components/Citation';
+import {toast} from 'react-hot-toast';
 import { Send, Filter } from 'lucide-react';
 
 const DoubtChat = () => {
@@ -25,7 +27,7 @@ const DoubtChat = () => {
       const uniqueTopics = [...new Set(allNotes.map(n => n.topicLabel).filter(Boolean))];
       setTopics(uniqueTopics);
     } catch (err) {
-      console.error(err);
+      toast.error(err.message);
     }
   };
 
@@ -34,11 +36,11 @@ const DoubtChat = () => {
       const history = await doubts.getHistory();
       const formatted = history.reverse().flatMap(d => [
         { type: 'user', text: d.question },
-        { type: 'ai', text: d.answer, citations: d.citations, grounded: true }
+        { type: 'ai', text: d.answer, citations: d.citations, grounded: d.grounded }
       ]);
       setMessages([{ type: 'ai', text: "Hello! Ask me any question, and I'll answer it based on your uploaded notes." }, ...formatted]);
     } catch (err) {
-      console.error(err);
+      toast.error(err.message);
     }
   };
 
@@ -76,7 +78,7 @@ const DoubtChat = () => {
         
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.05)', padding: '0.5rem 1rem', borderRadius: '8px' }}>
           <Filter size={16} color="var(--text-secondary)" />
-          <select 
+          <select aria-label="Question topic" 
             value={selectedTopic} 
             onChange={(e) => setSelectedTopic(e.target.value)}
             style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', cursor: 'pointer' }}
@@ -99,7 +101,7 @@ const DoubtChat = () => {
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Citations:</p>
                   {msg.citations.map((c, i) => (
                     <div key={i} style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem', paddingLeft: '0.5rem', borderLeft: '2px solid var(--accent-primary)' }}>
-                      [{i+1}] {c.snippet}
+                      <Citation citation={c}/>
                     </div>
                   ))}
                 </div>
@@ -120,11 +122,11 @@ const DoubtChat = () => {
             className="input-field"
             value={input}
             onChange={e => setInput(e.target.value)}
-            placeholder="Ask a question..."
+            aria-label="Question" placeholder="Ask a question..."
             disabled={loading}
             style={{ flex: 1 }}
           />
-          <button type="submit" className="btn" disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <button aria-label="Send question" type="submit" className="btn" disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Send size={18} />
           </button>
         </form>

@@ -6,6 +6,7 @@ import { notes } from '../api/client';
 const Upload = () => {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
+  const [subject,setSubject]=useState('');
   const [inputType, setInputType] = useState('text'); // 'text' or 'file'
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
@@ -16,10 +17,10 @@ const Upload = () => {
     setLoading(true);
     try {
       if (inputType === 'text') {
-        await notes.uploadText(title, text);
+        await notes.uploadText(title, text, subject);
       } else {
         if (!file) throw new Error("Please select a file.");
-        await notes.uploadFile(title, file);
+        await notes.uploadFile(title, file, subject);
       }
       toast.success("Note uploaded successfully!");
       navigate('/');
@@ -54,9 +55,10 @@ const Upload = () => {
 
         <form onSubmit={handleSubmit}>
           <div className="input-group">
-            <label className="input-label">Note Title</label>
+            <label>Subject<input className="input-field" maxLength="100" value={subject} onChange={e=>setSubject(e.target.value)} placeholder="e.g. Computer Networks"/></label>
+            <label htmlFor="title" className="input-label">Note title</label>
             <input 
-              type="text" 
+              id="title" type="text" 
               className="input-field" 
               value={title} 
               onChange={e => setTitle(e.target.value)} 
@@ -67,8 +69,8 @@ const Upload = () => {
           
           {inputType === 'text' ? (
             <div className="input-group">
-              <label className="input-label">Note Content (Text)</label>
-              <textarea 
+              <label htmlFor="transcript" className="input-label">Note Content (Text)</label>
+              <textarea id="transcript" 
                 className="input-field" 
                 rows="10" 
                 value={text} 
@@ -79,11 +81,11 @@ const Upload = () => {
             </div>
           ) : (
             <div className="input-group">
-              <label className="input-label">Document or Image (PDF, DOCX, JPG, PNG)</label>
+              <label htmlFor="upload-file" className="input-label">Document or Image (PDF, DOCX, JPG, PNG)</label>
               <input 
-                type="file" 
+                id="upload-file" type="file" 
                 className="input-field"
-                accept=".pdf,.docx,.jpg,.jpeg,.png"
+                accept=".pdf,.docx,.jpg,.jpeg,.png,.txt"
                 onChange={e => setFile(e.target.files[0])}
                 required={inputType === 'file'}
                 style={{ padding: '1rem 0' }}
