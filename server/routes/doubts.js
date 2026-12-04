@@ -1,48 +1,17 @@
-const express = require('express');
+const router = require('express').Router();
 const Doubt = require('../models/Doubt');
-const auth = require('../middleware/auth');
-const aiClient = require('../services/aiClient');
-
-const Topic = require('../models/Topic');
-
-const router = express.Router();
-
-router.post('/', auth, async (req, res) => {
-  try {
-    const { question, topic } = req.body;
-    let noteIds = [];
-    
-    if (topic) {
-      const topicDoc = await Topic.findOne({ userId: req.user.userId, label: topic });
-      if (topicDoc) {
-        noteIds = topicDoc.noteIds.map(id => id.toString());
-      }
-    }
-    
-    // Call FastAPI service
-    const askRes = await aiClient.ask(req.user.userId.toString(), question, noteIds);
-    
-    const doubt = new Doubt({
-      userId: req.user.userId,
-      question,
-      answer: askRes.answer,
-      citations: askRes.citations // Assuming FastAPI returns { note_id, chunk_id, snippet }
-    });
-    await doubt.save();
-
-    res.json({ answer: askRes.answer, citations: askRes.citations, grounded: askRes.grounded });
-  } catch (err) {
-    res.status(500).json({ error: 'Server error' });
-  }
+const call = require('../services/aiClient');
+const {retrieve} = require('../services/retrieve');
+router.use(require('../middleware/auth'));
+router.get('/', async (req,res) => res.json(await Doubt.find({userId:req.user.userId}).sort({createdAt:-1})));
+router.post('/', async (req,res) => {
+  const {question,topic} = req.body;
+  if (typeof question !== 'string' || !question.trim() || question.length > 1000 ||
+      (topic && typeof topic !== 'string')) return res.sendStatus(400);
+  const matches = await retrieve(req.user.userId,question,topic);
+  const result = await call('answer',{question,excerpts:matches.map(m=>m.snippet)});
+  const citations = result.indices.map(i=>matches[i]);
+  const record = await Doubt.create({userId:req.user.userId,question,answer:result.answer,citations,grounded:citations.length>0});
+  res.json(record);
 });
-
-router.get('/', auth, async (req, res) => {
-  try {
-    const doubts = await Doubt.find({ userId: req.user.userId }).sort({ createdAt: -1 });
-    res.json(doubts);
-  } catch (err) {
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
 module.exports = router;
