@@ -1,3 +1,4 @@
+import {android} from '../nativeShare';
 import workerPath from 'tesseract.js/dist/worker.min.js?url';
 import corePath from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
 import english from '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url';
@@ -6,7 +7,7 @@ async function makeReader() {
   const {createWorker} = await import('tesseract.js');
   // Passing the bundled language data keeps private documents on the device.
   const langPath=new URL('.',new URL(english,document.baseURI)).href;
-  return createWorker('eng',1,{workerPath,corePath,langPath});
+  return createWorker('eng',1,{workerPath,corePath,langPath,gzip:!android});
 }
 
 export async function extract(file) {

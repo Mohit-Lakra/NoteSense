@@ -59,7 +59,7 @@ function search(notes,q,topic,subject){
   }
   return results.sort((a,b)=>b.score-a.score).slice(0,5);
 }
-function summary(n){const {file,...rest}=n;return rest;}
+function summary(n){const {file:_file,...rest}=n;return rest;}
 export async function deviceOriginal(id){
   const n=await (await database).get('notes',id);
   if(!n?.file)throw new Error('Original file unavailable.');
