@@ -5,6 +5,19 @@ const User = require('../models/User');
 const express = require('express');
 const router = express.Router();
 
+router.use((req, res, next) => {
+  const {email, password, name} = req.body || {};
+  if (typeof email !== 'string' || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email.trim()) ||
+      typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({error: 'Enter a valid email and password (up to 72 bytes).'});
+  }
+  if (req.path === '/signup' && (password.length < 8 || typeof name !== 'string' || !name.trim() || name.length > 120)) {
+    return res.status(400).json({error: 'Enter a name and a password of at least eight characters.'});
+  }
+  req.body.email = email.trim();
+  next();
+});
+
 router.post('/signup', async (req, res) => {
   try {
     const { name, email, password } = req.body;
