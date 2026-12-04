@@ -7,7 +7,7 @@ async function processNext() {
   const note = await Note.findOneAndUpdate({$or: [
     {status: 'queued'}, {status: 'processing', leaseUntil: {$lt: new Date()}}
   ]}, {$set: {lease, leaseUntil: new Date(Date.now()+600000), status: 'processing'}},
-  {new: true, sort: {createdAt: 1}}).select('+original');
+  {returnDocument: 'after', sort: {createdAt: 1}}).select('+original');
   if (!note) return false;
   const claim = {_id: note._id, lease};
   try {

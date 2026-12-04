@@ -51,7 +51,7 @@ def ready(note, token):
 def main():
     env = dict(os.environ, PORT="5010", AI_SERVICE_URL="http://127.0.0.1:7810",
                JWT_SECRET=uuid.uuid4().hex, INTERNAL_API_KEY=uuid.uuid4().hex, HANDWRITING_OCR="0",
-               NO_PROXY="localhost,127.0.0.1", no_proxy="localhost,127.0.0.1")
+               ALLOWED_ORIGINS="http://127.0.0.1:5180", NO_PROXY="localhost,127.0.0.1", no_proxy="localhost,127.0.0.1")
     assert env.get("MONGO_URI"), "Set MONGO_URI to an isolated test database"
     env.pop("LLM_API_KEY", None)
     ai = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--port", "7810"], cwd=ROOT/"ai-service", env=env)

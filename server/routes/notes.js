@@ -12,7 +12,7 @@ router.get('/', async (req, res) => res.json(await Note.find({userId: req.user.u
   .select('title topicLabel subject status createdAt error').sort({createdAt:-1})));
 router.post('/', upload.single('file'), async (req, res) => {
   const {title, subject, text} = req.body;
-  if (!title?.trim() || title.length > 200 || (subject && (typeof subject !== 'string' || subject.length > 100)))
+  if (typeof title !== 'string' || !title.trim() || title.length > 200 || (subject && (typeof subject !== 'string' || subject.length > 100)))
     return res.status(400).json({error:'Enter a title and a subject of at most 100 characters.'});
   if (req.file ? !types.has(req.file.mimetype) : typeof text !== 'string' || !text.trim() || text.length > 250000)
     return res.status(400).json({error:'Use text, PDF, DOCX, PNG or JPEG (up to 5 MiB).'});
@@ -49,7 +49,7 @@ router.patch('/:id/pages/:page', owned, async (req,res) => {
   const page = Number(req.params.page);
   const {text,revision} = req.body;
   const pages = [...req.note.pages];
-  if (!Number.isInteger(page) || page < 1 || page > pages.length || typeof text !== 'string' || !text.trim()) return res.sendStatus(400);
+  if (!Number.isInteger(revision) || !Number.isInteger(page) || page < 1 || page > pages.length || typeof text !== 'string' || !text.trim()) return res.sendStatus(400);
   pages[page-1] = text;
   if (pages.join('').length > 250000) return res.sendStatus(413);
   const result = await Note.updateOne({_id:req.note.id,userId:req.user.userId, revision, status:{$in:['ready','failed']}},

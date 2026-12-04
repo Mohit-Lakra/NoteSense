@@ -46,7 +46,7 @@ router.post('/:id/:action', async (req,res) => {
   const schedule = updateSM2(quiz ? (correct ? 4 : 1) : quality, card.easinessFactor,card.repetitionNumber,card.intervalDays);
   if (quiz && !correct) schedule.nextReviewDate = new Date();
   const saved = await Card.findOneAndUpdate({_id:card.id,userId:req.user.userId,__v:version},
-    {$set:{...schedule,lastReviewedAt:new Date()},$inc:{__v:1}},{new:true});
+    {$set:{...schedule,lastReviewedAt:new Date()},$inc:{__v:1}},{returnDocument:'after'});
   if (!saved) return res.status(409).json({error:'This attempt was already recorded. Reload your cards.'});
   res.json({...saved.toObject(),correct});
 });
